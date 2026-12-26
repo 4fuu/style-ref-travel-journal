@@ -1,5 +1,7 @@
 # Travel Photo Journal · 行旅手帐
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 A Three.js travel journal inspired by the interactive photography portfolio by 尼尔.S. Each trip has its own acrylic sleeve. Pull the elastic free, slide out the insert, and browse photos on a strip of 35 mm film.
 
 **[Open Travel Photo Journal](https://4fuu.github.io/style-ref-travel-journal/)**
@@ -28,3 +30,7 @@ Run `npm run build` to generate `dist/` and `npm run preview` to inspect it. Ser
 ## Assets
 
 The sample images are resized copies from Wikimedia Commons. [Photo credits](public/photos/credits.json) list each creator, source and license. The bundled fonts include a web subset of LXGW WenKai; see the [font licenses](public/fonts/licenses).
+
+## License
+
+The original code and documentation use the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), `LicenseRef-MITNC-1.0`. Section 2 excludes Anthropic and the other parties defined there, subject to the independent-user provision in Section 2(c). Third-party photos, fonts and dependencies retain their own licenses.
