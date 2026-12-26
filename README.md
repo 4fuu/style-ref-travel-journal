@@ -2,6 +2,8 @@
 
 A Three.js travel journal inspired by the interactive photography portfolio by 尼尔.S. Each trip has its own acrylic sleeve. Pull the elastic free, slide out the insert, and browse photos on a strip of 35 mm film.
 
+**[Open Travel Photo Journal](https://4fuu.github.io/style-ref-travel-journal/)**
+
 ![An open Kyoto journal with the film pulled across its sleeve](examples/media/journal.jpg)
 
 ## Run locally

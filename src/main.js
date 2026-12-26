@@ -7,6 +7,7 @@ import {
   deleteCustomCollection,
 } from './db.js';
 import { createStage3D } from './three/stage3d.js';
+import { photoSrc } from './three/textures.js';
 
 const hudEl = document.getElementById('hud');
 const layerEl = document.getElementById('layer');
@@ -42,10 +43,6 @@ function esc(value) {
     '"': '&quot;',
     "'": '&#39;',
   }[ch]));
-}
-
-function photoSrc(photo) {
-  return photo?.url || photo?.src || '';
 }
 
 function totalPhotos(collection) {
@@ -820,7 +817,7 @@ document.addEventListener('keydown', (e) => {
 async function init() {
   await loadFonts();
   try {
-    const res = await fetch('/photos/credits.json');
+    const res = await fetch('photos/credits.json');
     if (res.ok) credits = await res.json();
   } catch {
     /* credits are optional */

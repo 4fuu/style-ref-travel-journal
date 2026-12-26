@@ -750,5 +750,5 @@ export async function makeDetailTexture(photo, chapter, collection, index, total
 }
 
 export function photoSrc(photo) {
-  return photo?.url || photo?.src || '';
+  return photo?.url || photo?.src?.replace(/^\/photos\//, 'photos/') || '';
 }
