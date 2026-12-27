@@ -203,16 +203,11 @@ export function makeWhitePaperTexture() {
 
 /* ---------- binder decorations ---------- */
 
-export async function makeInsertTexture(collection) {
+export function makeInsertTexture(collection) {
   const c = canvas(900, 1250);
   const g = c.getContext('2d');
   g.fillStyle = '#e4dac6';
   g.fillRect(0, 0, 900, 1250);
-  const photos = collection.chapters[0].photos;
-  const panorama = await loadImage(photoSrc(photos[1] || photos[0]));
-  drawCover(g, panorama, 64, 432, 732, 187);
-  g.fillStyle = 'rgba(32,18,8,.24)';
-  g.fillRect(64, 432, 732, 187);
   g.strokeStyle = '#ab9679';
   g.setLineDash([9, 6]);
   g.strokeRect(26, 12, 855, 1226);
@@ -279,7 +274,7 @@ export function makeNoteTexture(collection) {
   g.font = `700 26px ${TYPE}`;
   g.fillText('a book of', 44, 62);
   g.font = `600 30px ${HAND}`;
-  const latin = collection.latin || 'travel';
+  const latin = collection.label || collection.latin || 'travel';
   const lw = Math.max(120, g.measureText(latin).width + 40);
   g.fillText(latin, 168 + 20, 64);
   g.strokeStyle = '#b9a88f';
@@ -299,7 +294,7 @@ export function makeNoteTexture(collection) {
 
   const total = collection.chapters.reduce((n, ch) => n + ch.photos.length, 0);
   const lines = [
-    ['主题', collection.shortTitle || collection.title],
+    ['主题', collection.title],
     ['地点', collection.location],
     ['时间', `${collection.date} · ${total} 张`],
   ];
@@ -340,48 +335,6 @@ export function makePocketTexture(collection) {
   g.font = `600 98px ${HAND}`;
   g.textAlign = 'right';
   g.fillText(String(total), 980, 118);
-  return toTexture(c);
-}
-
-export async function makeCoverPhotoTexture(photo) {
-  const img = await loadImage(photoSrc(photo));
-  const c = canvas(512, 448);
-  const g = c.getContext('2d');
-  g.fillStyle = '#fbf6ec';
-  g.fillRect(0, 0, 512, 448);
-  drawCover(g, img, 21, 18, 470, 412);
-  return toTexture(c);
-}
-
-export async function makeFilmPreviewTexture(collection) {
-  const c = canvas(920, 200);
-  const g = c.getContext('2d');
-  g.fillStyle = '#241b14';
-  g.fillRect(0, 0, 920, 200);
-  const sheen = g.createLinearGradient(0, 0, 0, 200);
-  sheen.addColorStop(0, 'rgba(255,255,255,0.09)');
-  sheen.addColorStop(0.4, 'rgba(255,255,255,0)');
-  sheen.addColorStop(1, 'rgba(0,0,0,0.2)');
-  g.fillStyle = sheen;
-  g.fillRect(0, 0, 920, 200);
-
-  g.fillStyle = 'rgba(241,231,212,0.92)';
-  for (let x = 12; x < 920; x += 34) {
-    roundRect(g, x, 11, 20, 10, 3);
-    g.fill();
-    roundRect(g, x, 179, 20, 10, 3);
-    g.fill();
-  }
-
-  const covers = collection.chapters.map((ch) => ch.photos[0]);
-  while (covers.length < 4 && covers.length) covers.push(covers[covers.length % collection.chapters.length]);
-  const imgs = await Promise.all(covers.slice(0, 4).map((p) => loadImage(photoSrc(p))));
-  const fw = 214;
-  const fh = 138;
-  imgs.forEach((img, i) => {
-    const x = 17 + i * (fw + 8);
-    drawCover(g, img, x, 31, fw, fh);
-  });
   return toTexture(c);
 }
 

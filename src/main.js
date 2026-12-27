@@ -128,7 +128,7 @@ function shelfHud() {
       <span>${cols.length} 个收藏夹 · ${total} 张照片</span>
       <span>示例照片来自 Wikimedia Commons</span>
     </footer>
-    <p class="hint hint--shelf">点击一本手帐打开 · 移动鼠标换个角度看</p>
+    <p class="hint hint--shelf">拖动摆放手帐 · 轻点查看</p>
   </div>`;
 }
 
@@ -136,6 +136,8 @@ function collectionHud() {
   const c = getCollection();
   if (!c) return '';
   const open = state.opened;
+  const hint = open ? '轻点信息卡编辑 · 拖动照片摆放 · 拉 PULL 抽出胶片'
+    : stage.unlatched ? '按住封面向左翻开，或轻点封面' : '拉红绳或轻点封面解扣 · 轻点信息卡编辑';
   const total = totalPhotos(c);
   return `
   <div class="hud-collection">
@@ -152,14 +154,14 @@ function collectionHud() {
       <div class="topbar-right">
         <button class="btn-ghost" aria-label="设置" data-action="settings">${icon('settings')}<span>设置</span></button>
         ${c.custom ? `<button class="btn-ghost btn-del" data-action="delete-collection" data-id="${esc(c.id)}">${icon('trash')}<span>删除</span></button>` : ''}
-        ${open ? `<button class="btn-ghost btn-ghost--end" data-action="close-binder"><span>收起手帐</span>${icon('collapse')}</button>` : ''}
+        ${open || stage.unlatched ? `<button class="btn-ghost btn-ghost--end" data-action="close-binder"><span>收起手帐</span>${icon('collapse')}</button>` : ''}
       </div>
     </header>
     <div class="stage-intro">
       <p class="stage-quote">“${esc(c.tagline || '')}”</p>
       <p class="stage-meta">${esc(c.location)} · ${esc(c.date)} · ${total} 张</p>
     </div>
-    <p class="hint">${open ? '拖住 PULL 拉出胶片 · 点击卡片进入胶片' : '拉动红绳，或点击手帐打开'}</p>
+    <p class="hint">${hint}</p>
   </div>`;
 }
 
@@ -183,7 +185,7 @@ function filmHud() {
       <button class="film-btn film-btn--expand" data-action="film-expand" aria-label="放大当前照片">${icon('expand')}</button>
       <button class="film-btn" data-action="film-next" aria-label="下一张">${icon('chev-right')}</button>
     </footer>
-    <p class="hint">拖动胶片浏览 · 点击画面放大 · ← → 切换</p>
+    <p class="hint">拖动卷筒摆放 · 滑动胶片浏览 · 轻点画面放大</p>
   </div>`;
 }
 
@@ -193,7 +195,7 @@ function detailHud() {
     <button class="detail-close" data-action="close-detail" aria-label="关闭">${icon('close')}</button>
     <button class="detail-nav detail-nav--prev" data-action="detail-prev" aria-label="上一张">${icon('chev-left')}</button>
     <button class="detail-nav detail-nav--next" data-action="detail-next" aria-label="下一张">${icon('chev-right')}</button>
-    <p class="detail-hint">← → 切换 · Esc 关闭 · 点击空白处返回</p>
+    <p class="detail-hint">拖动照片摆放 · ← → 切换 · 点击空白处返回</p>
   </div>`;
 }
 
@@ -292,7 +294,7 @@ function openBinder() {
 }
 
 function closeBinder() {
-  if (state.view !== 'collection' || !state.opened) return;
+  if (state.view !== 'collection' || (!state.opened && !stage.unlatched)) return;
   stage.closeBinder(() => {
     state.opened = false;
     renderHud();
@@ -369,7 +371,13 @@ function handleStageAction(evt) {
   if (!evt) return;
   if (evt.type === 'open-collection') openCollection(evt.id);
   else if (evt.type === 'new-collection') openModal();
+  else if (evt.type === 'unlatched') renderHud();
+  else if (evt.type === 'edit-cover') {
+    openSettings();
+    layerEl.querySelector('[name="location"]').focus();
+  }
   else if (evt.type === 'open-binder') openBinder();
+  else if (evt.type === 'close-binder') closeBinder();
   else if (evt.type === 'open-chapter') openChapter(evt.chapterIndex, evt.photoIndex ?? 0);
   else if (evt.type === 'open-detail') openDetail(evt.chapterIndex, evt.photoIndex);
   else if (evt.type === 'close-detail') closeDetail();
@@ -806,7 +814,7 @@ document.addEventListener('keydown', (e) => {
     }
   } else if (state.view === 'collection') {
     if (e.key === 'Escape') {
-      if (state.opened) closeBinder();
+      if (state.opened || stage.unlatched) closeBinder();
       else backToShelf();
     }
   }

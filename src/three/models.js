@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as TX from './textures.js';
 
-const PAGE_TOP = 0.32;
+const PAGE_TOP = 0.25;
 
 /* ---------- shared materials ---------- */
 
@@ -192,20 +192,52 @@ export async function buildBinder(collection) {
   page.receiveShadow = true;
   group.add(page);
 
-  const insert = new THREE.Group();
-  const paper = new THREE.MeshStandardMaterial({ map: await TX.makeInsertTexture(collection), roughness: 0.94 });
+  const hinge = new THREE.Group();
+  hinge.position.set(-1.34, 0.25, 0);
+  group.add(hinge);
+  const cover = new THREE.Group();
+  cover.position.copy(hinge.position).negate();
+  hinge.add(cover);
+  parts.hinge = hinge;
+  for (const z of [-1.24, 0, 1.24]) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.32, 24), matSilver);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.z = z;
+    hinge.add(barrel);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.13, 0.22), matSilver);
+    leaf.position.set(0.025, 0.06, z);
+    hinge.add(leaf);
+    const anchor = leaf.clone();
+    anchor.position.set(-1.305, 0.19, z);
+    group.add(anchor);
+  }
+  const paper = new THREE.MeshStandardMaterial({ map: TX.makeInsertTexture(collection), roughness: 0.94 });
   const book = boxWithTop(2.26, 0.07, 3.14, paper, matWhiteSide);
   book.position.y = 0.21;
-  insert.add(book);
+  group.add(book);
   const binding = new THREE.Mesh(new RoundedBoxGeometry(0.055, 0.085, 3.14, 3, 0.02), matWhiteSide);
   binding.position.set(-1.09, 0.207, 0);
-  insert.add(binding);
-  group.add(insert);
-  parts.insert = insert;
+  group.add(binding);
+  const turnHit = hitMesh(new THREE.BoxGeometry(0.8, 0.22, 3.4), 'cover');
+  turnHit.position.set(0.97, 0.32, 0);
+  cover.add(turnHit);
+  parts.turnHit = turnHit;
 
-  const mount = boxWithTop(1.99, 0.01, 0.87, matKraftSide, matKraftSide);
-  mount.position.set(0, 0.275, -1.045);
-  group.add(mount);
+  const cards = await Promise.all(collection.chapters.map((chapter, i) => buildCard(collection, chapter, i)));
+  const slots = [[-0.51, -0.48, 0.16], [0.51, -0.84, -0.13], [-0.25, 0.04, -0.19], [0.55, -0.01, 0.12]];
+  const spacing = 0.04 / Math.max(4, cards.length);
+  const thickness = spacing / 0.09;
+  cards.forEach((card, i) => {
+    const [x, z, angle] = slots[i % slots.length];
+    const scale = 0.54;
+    const y = PAGE_TOP + 0.054 + i * spacing;
+    card.userData.packed = { x, y, z, angle, scale, thickness, vx: 0, vz: 0, spin: 0 };
+    card.position.set(x, y, z);
+    card.rotation.y = angle;
+    card.scale.set(scale, thickness, scale);
+    group.add(card);
+  });
+  parts.cards = cards;
 
   // tape label
   const tapeTex = TX.makeTapeTexture(collection);
@@ -217,65 +249,49 @@ export async function buildBinder(collection) {
   });
   const tapeWrap = new THREE.Group();
   const tape = flatPlane(1.54, 0.84, tapeMat);
-  tape.position.y = PAGE_TOP + 0.065;
+  tape.position.y = PAGE_TOP;
   tape.castShadow = true;
   tapeWrap.add(tape);
-  tapeWrap.position.set(-0.35, 0, -0.99);
+  tapeWrap.position.set(-0.5, 0, -1.28);
+  tapeWrap.scale.set(0.76, 1, 0.63);
   tapeWrap.rotation.y = 0.05;
   group.add(tapeWrap);
-
-  // cover photo
-  const photoTex = await TX.makeCoverPhotoTexture(collection.chapters[0].photos[0]);
-  const photoTop = new THREE.MeshStandardMaterial({ map: photoTex, roughness: 0.72 });
-  const photoBox = boxWithTop(0.71, 0.02, 0.82, photoTop, matWhiteSide);
-  photoBox.position.set(0.62, PAGE_TOP + 0.018, -1.07);
-  photoBox.rotation.y = -0.075;
-  group.add(photoBox);
-
-  // film preview strip
-  const previewTex = await TX.makeFilmPreviewTexture(collection);
-  const previewMat = new THREE.MeshStandardMaterial({ map: previewTex, roughness: 0.45 });
-  const preview = boxWithTop(1.84, 0.012, 0.47, previewMat, matDarkFilm);
-  preview.position.set(-0.05, 0.178, -0.25);
-  group.add(preview);
-  const windowRim = new THREE.Mesh(frameGeometry(1.91, 0.54, 0.035, 1.85, 0.48, 0.02, 0.012), matPlasticFrame);
-  windowRim.position.set(-0.05, 0.32, -0.25);
-  group.add(windowRim);
 
   // note card
   const noteTex = TX.makeNoteTexture(collection);
   const noteMat = new THREE.MeshStandardMaterial({ map: noteTex, roughness: 0.93 });
   const note = boxWithTop(2.04, 0.018, 0.89, noteMat, matWhiteSide);
-  note.position.set(-0.065, PAGE_TOP + 0.035, 0.79);
+  note.userData.action = 'edit-cover';
+  parts.note = note;
+  note.position.set(-0.065, PAGE_TOP + 0.03, 1.02);
   note.rotation.y = -0.047;
   group.add(note);
   const noteShadow = contactShadow(2.8, 1.27, 0.46);
-  noteShadow.position.set(-0.04, 0.336, 0.83);
+  noteShadow.position.set(-0.04, PAGE_TOP, 1.06);
   noteShadow.rotation.order = 'YXZ';
   noteShadow.rotation.y = note.rotation.y;
   group.add(noteShadow);
 
   // paperclip
-  const clipY = PAGE_TOP + 0.075;
   const clipPts = [
-    [0.40, clipY, 0.46],
-    [0.39, clipY, 0.68],
-    [0.45, clipY, 0.78],
-    [0.54, clipY, 0.76],
-    [0.58, clipY, 0.62],
-    [0.56, clipY, 0.46],
-    [0.48, clipY, 0.40],
-    [0.37, clipY, 0.44],
-    [0.34, clipY, 0.66],
-    [0.39, clipY, 0.82],
-    [0.52, clipY, 0.86],
-    [0.62, clipY, 0.74],
-    [0.63, clipY, 0.52],
+    [0.40, 0, 0.46],
+    [0.39, 0, 0.68],
+    [0.45, 0, 0.78],
+    [0.54, 0, 0.76],
+    [0.58, 0, 0.62],
+    [0.56, 0, 0.46],
+    [0.48, 0, 0.40],
+    [0.37, 0, 0.44],
+    [0.34, 0, 0.66],
+    [0.39, 0, 0.82],
+    [0.52, 0, 0.86],
+    [0.62, 0, 0.74],
+    [0.63, 0, 0.52],
   ];
   const clip = tubeFromPoints(clipPts, 0.016, matSilver, 100, 8);
-  clip.scale.set(0.38, 1, 0.69);
+  clip.scale.set(0.38, 0.3, 0.69);
   clip.rotation.y = -0.28;
-  clip.position.set(0.73, -0.018, 0.025);
+  clip.position.set(0.73, PAGE_TOP + 0.044, 0.255);
   group.add(clip);
 
   // pocket
@@ -287,7 +303,7 @@ export async function buildBinder(collection) {
 
   // red elastic band
   const band = new THREE.Group();
-  band.position.set(-1.29, 0.415, 0.038);
+  band.position.set(-1.29, 0.46, 0.038);
   const cord = tubeFromPoints(cordPoints(0, 0), 0.018, matRed, 96, 8);
   band.add(cord);
   group.add(band);
@@ -297,12 +313,12 @@ export async function buildBinder(collection) {
   spine.position.set(-1.247, 0.23, 0);
   group.add(spine);
   const clasp = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.072, 0.34, 5, 0.036), new THREE.MeshStandardMaterial({color: 0x49352c}));
-  clasp.position.set(1.16, 0.352, 0.038);
+  clasp.position.set(1.16, 0.407, 0.038);
   clasp.castShadow = true;
-  group.add(clasp);
+  cover.add(clasp);
   const stitch = new THREE.Mesh(frameGeometry(0.36, 0.29, 0.06, 0.345, 0.275, 0.05, 0.005), matClearRim);
-  stitch.position.set(1.16, 0.39, 0.038);
-  group.add(stitch);
+  stitch.position.set(1.16, 0.445, 0.038);
+  cover.add(stitch);
   const bead = new THREE.Mesh(new THREE.SphereGeometry(0.045, 24, 18), matRed);
   bead.position.copy(band.position);
   bead.castShadow = true;
@@ -329,20 +345,20 @@ export async function buildBinder(collection) {
   };
 
   const lid = new THREE.Mesh(new RoundedBoxGeometry(2.52, 0.048, 3.32, 5, 0.024), matClearLid);
-  lid.position.y = 0.29;
-  group.add(lid);
+  lid.position.y = 0.37;
+  cover.add(lid);
 
   const lidFrame = new THREE.Mesh(
     frameGeometry(2.68, 3.48, 0.15, 2.48, 3.28, 0.09, 0.046),
     matPlasticFrame
   );
-  lidFrame.position.y = 0.27;
-  group.add(lidFrame);
+  lidFrame.position.y = 0.37;
+  cover.add(lidFrame);
   for (const inset of [0, 0.065]) {
     const w = 2.68 - 2 * inset;
     const rim = new THREE.Mesh(frameGeometry(w, w + 0.8, 0.15 - inset, w - 0.027, w + 0.773, 0.14 - inset, 0.018), matClearRim);
-    rim.position.y = 0.297;
-    group.add(rim);
+    rim.position.y = 0.395;
+    cover.add(rim);
   }
 
   const sheen = new THREE.Mesh(
@@ -357,13 +373,13 @@ export async function buildBinder(collection) {
     })
   );
   sheen.rotation.x = -Math.PI / 2;
-  sheen.position.y = 0.334;
+  sheen.position.y = 0.397;
   sheen.renderOrder = 4;
-  group.add(sheen);
+  cover.add(sheen);
 
   // hit area for opening the binder
-  const binderHit = hitMesh(new THREE.BoxGeometry(2.72, 0.7, 3.52), 'binder');
-  binderHit.position.y = 0.3;
+  const binderHit = hitMesh(new THREE.BoxGeometry(2.72, 0.24, 3.52), 'binder');
+  binderHit.position.y = 0.12;
   group.add(binderHit);
   parts.binderHit = binderHit;
 
@@ -371,6 +387,22 @@ export async function buildBinder(collection) {
   const shadow = contactShadow(3.62, 4.68, 0.44);
   shadow.position.set(0.065, 0.004, 0.06);
   group.add(shadow);
+  const lidShadow = contactShadow(3.62, 4.68, 0.12);
+  lidShadow.position.set(-2.62, 0.004, 0.06);
+  lidShadow.visible = false;
+  group.add(lidShadow);
+  parts.setTurn = (angle) => {
+    hinge.rotation.z = angle;
+    const spread = Math.max(0, -Math.cos(angle));
+    lidShadow.visible = spread > 0;
+    lidShadow.material.opacity = 0.12 * spread ** 5;
+    sheen.position.y = 0.37 + (angle > Math.PI / 2 ? -0.027 : 0.027);
+    band.scale.y = 1 - 0.92 * spread;
+    band.position.y = 0.46 - 0.39 * spread;
+    bead.position.y = band.position.y;
+    binderHit.scale.x = 1 + spread;
+    binderHit.position.x = -1.34 * spread;
+  };
 
   group.userData = { collectionId: collection.id, parts, kind: 'binder' };
   return { group, parts };
@@ -428,14 +460,17 @@ export function buildCanister(collection, scale = 1) {
   shadow.position.set(0.045, 0.006 / scale, -0.54);
   group.add(shadow);
 
+  const hit = hitMesh(new THREE.BoxGeometry(0.86, 0.84, 1.5), 'canister');
+  hit.position.set(0, 0.42, -0.62);
+  group.add(hit);
   group.scale.setScalar(scale);
-  group.userData = { kind: 'canister', radius: 0.42 * scale };
+  group.userData = { kind: 'canister', radius: 0.42 * scale, hit };
   return group;
 }
 
 /* ---------- chapter card ---------- */
 
-export async function buildCard(collection, chapter, index) {
+async function buildCard(collection, chapter, index) {
   const root = new THREE.Group();
   const inner = new THREE.Group();
   root.add(inner);
@@ -576,7 +611,7 @@ function cordPoints(release, stretch) {
   const t = Math.min(release, 1);
   const lift = Math.sin(Math.PI * t);
   const x = (2.65 + stretch) * (1 - t) - 1.6 * release;
-  const y = 0.94 * lift - 0.375 * t * t;
+  const y = 0.94 * lift - 0.42 * t * t;
   const w = 0.019 + 0.35 * t + 0.26 * lift;
   return [
     [0, 0, 0], [0.42 * x, 0.52 * y, -0.8 * w], [0.76 * x, 0.9 * y, -w],
@@ -644,6 +679,7 @@ export async function buildDetail(collection, chapter, photo, index, total, cred
   const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82 });
   const sideMat = new THREE.MeshStandardMaterial({ color: 0xf3eee4, roughness: 0.92 });
   const card = boxWithTop(6.2, 0.08, 5.26, topMat, sideMat);
+  card.userData.action = 'print';
   card.position.y = 0.04;
   root.add(card);
 
